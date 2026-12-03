@@ -12,14 +12,14 @@
     "default": 0
   },
   "group_whitelist": {
-    "description": "群 OpenID 白名单，留空表示对所有群生效",
-    "description_en": "Group OpenID whitelist, empty means all groups",
+    "description": "会话来源 UMO 白名单（格式：平台ID:GroupMessage:群OpenID，如 qq_official:GroupMessage:30584554AA2BF4E72BD3B8F27A70339D），留空表示对所有会话生效",
+    "description_en": "Session UMO whitelist (platform:GroupMessage:groupOpenid), empty means all",
     "type": "list",
     "default": []
   },
   "group_blacklist": {
-    "description": "群 OpenID 黑名单，命中则不自动同意",
-    "description_en": "Group OpenID blacklist",
+    "description": "会话来源 UMO 黑名单（格式同白名单），命中则不自动同意",
+    "description_en": "Session UMO blacklist (same format as whitelist)",
     "type": "list",
     "default": []
   },

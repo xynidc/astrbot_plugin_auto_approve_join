@@ -29,8 +29,8 @@ AstrBot 内置的 `qq_official` 适配器默认**没有订阅** `1 << 24` 这一
 | --- | --- | --- | --- |
 | `enabled` | bool | `true` | 总开关 |
 | `delay_seconds` | int | `0` | 收到申请后延迟多少秒再同意（0-300） |
-| `group_whitelist` | list | `[]` | 群 OpenID 白名单，留空表示对所有群生效 |
-| `group_blacklist` | list | `[]` | 群 OpenID 黑名单，命中则忽略 |
+| `group_whitelist` | list | `[]` | 会话来源 UMO 白名单，留空表示对所有会话生效 |
+| `group_blacklist` | list | `[]` | 会话来源 UMO 黑名单，命中则忽略 |
 | `force_reconnect` | bool | `true` | 插件加载时若 WS 已连接，自动重连一次以应用新订阅位 |
 
 ## 许可证
@@ -46,4 +46,4 @@ AstrBot 内置的 `qq_official` 适配器默认**没有订阅** `1 << 24` 这一
 
 - **收不到入群申请事件**：机器人不是群管理员；或插件加载早于 WS 重连导致订阅未生效（重启 AstrBot 即可）。
 - **审批接口报错**：检查机器人管理员身份与接口权限；注意审批接口限频 60 次/分钟。
-- 群 OpenID 可在 AstrBot 日志中查看（本插件收到申请时会打印）。
+- **如何获取会话来源 UMO**：格式为 `平台ID:GroupMessage:群OpenID`（如 `qq_official:GroupMessage:30584554AA2BF4E72BD3B8F27A70339D`）。收到入群申请时本插件会在日志中打印完整 UMO，直接复制到白/黑名单即可。白/黑名单条目也兼容直接填群 OpenID（不含冒号时按 OpenID 匹配）。

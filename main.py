@@ -79,7 +79,7 @@ def _ensure_connection_state_parser() -> bool:
     "astrbot_plugin_auto_approve_join",
     "xynidc",
     "自动同意 QQ 官方机器人（qq_official 渠道）的所有入群申请",
-    "1.0.0",
+    "1.0.1",
     "https://github.com/xynidc/astrbot_plugin_auto_approve_join",
 )
 class AutoApproveJoinPlugin(Star):
@@ -248,19 +248,36 @@ class AutoApproveJoinPlugin(Star):
 
         return on_group_join_request
 
-    def _group_allowed(self, group_openid: str) -> bool:
+    @staticmethod
+    def _build_umo(adapter, group_openid: str) -> str:
+        """构造会话来源 UMO（platform_name:GroupMessage:群OpenID）。"""
+        platform_name = "qq_official"
+        try:
+            meta = adapter.meta()
+            platform_name = getattr(meta, "id", None) or getattr(meta, "name", None) or platform_name
+        except Exception:
+            pass
+        return f"{platform_name}:GroupMessage:{group_openid}"
+
+    def _group_allowed(self, group_openid: str, umo: str) -> bool:
+        def _norm(items) -> list:
+            return [str(i).strip().upper() for i in (items or []) if str(i).strip()]
+
+        umo = (umo or "").strip().upper()
         group_openid = (group_openid or "").strip().upper()
 
-        def _norm(items) -> set:
-            return {str(i).strip().upper() for i in (items or []) if str(i).strip()}
+        for entry in _norm(self.config.get("group_blacklist")):
+            # 条目含 ":" 视为 UMO，否则视为群 OpenID
+            if (":" in entry and entry == umo) or (":" not in entry and entry == group_openid):
+                return False
 
-        blacklist = _norm(self.config.get("group_blacklist"))
-        if group_openid in blacklist:
-            return False
         whitelist = _norm(self.config.get("group_whitelist"))
-        if whitelist and group_openid not in whitelist:
-            return False
-        return True
+        if not whitelist:
+            return True
+        for entry in whitelist:
+            if (":" in entry and entry == umo) or (":" not in entry and entry == group_openid):
+                return True
+        return False
 
     async def _handle_join_request(self, adapter, data: dict):
         if not self.config.get("enabled", True):
@@ -275,6 +292,8 @@ class AutoApproveJoinPlugin(Star):
             logger.warning("%s 收到字段不完整的入群申请事件: %s", LOG_PREFIX, data)
             return
 
+        umo = self._build_umo(adapter, group_openid)
+
         if data.get("auto_approved"):
             logger.info(
                 "%s 用户 %s 在群 %s 的申请已由平台自动审批策略通过，无需处理",
@@ -284,8 +303,13 @@ class AutoApproveJoinPlugin(Star):
             )
             return
 
-        if not self._group_allowed(group_openid):
-            logger.info("%s 群 %s 不在生效范围（黑白名单），忽略 %s 的申请", LOG_PREFIX, group_openid, username)
+        if not self._group_allowed(group_openid, umo):
+            logger.info(
+                "%s 会话来源 %s 不在生效范围（黑白名单），忽略 %s 的申请",
+                LOG_PREFIX,
+                umo,
+                username,
+            )
             return
 
         delay = self.config.get("delay_seconds", 0) or 0
@@ -294,17 +318,23 @@ class AutoApproveJoinPlugin(Star):
         except (TypeError, ValueError):
             delay = 0
         if delay > 0:
-            logger.info("%s 等待 %d 秒后审批 %s 在群 %s 的申请", LOG_PREFIX, delay, username, group_openid)
+            logger.info("%s 等待 %d 秒后审批 %s 在会话 %s 的申请", LOG_PREFIX, delay, username, umo)
             await asyncio.sleep(delay)
 
         ok, detail = await self._approve(adapter, group_openid, member_openid, join_request_id)
         if ok:
-            logger.info("%s 已自动同意入群申请：群=%s 用户=%s(%s)", LOG_PREFIX, group_openid, username, member_openid)
+            logger.info(
+                "%s 已自动同意入群申请：会话=%s 用户=%s(%s)",
+                LOG_PREFIX,
+                umo,
+                username,
+                member_openid,
+            )
         else:
             logger.error(
-                "%s 自动同意入群申请失败：群=%s 用户=%s(%s) 原因=%s",
+                "%s 自动同意入群申请失败：会话=%s 用户=%s(%s) 原因=%s",
                 LOG_PREFIX,
-                group_openid,
+                umo,
                 username,
                 member_openid,
                 detail,
