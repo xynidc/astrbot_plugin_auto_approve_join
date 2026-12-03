@@ -12,14 +12,14 @@
     "default": 0
   },
   "group_whitelist": {
-    "description": "会话来源 UMO 白名单（格式：平台ID:GroupMessage:群OpenID，如 qq_official:GroupMessage:30584554AA2BF4E72BD3B8F27A70339D），留空表示对所有会话生效",
-    "description_en": "Session UMO whitelist (platform:GroupMessage:groupOpenid), empty means all",
+    "description": "会话来源 UMO 白名单（平台ID:GroupMessage:群OpenID）。推荐用聊天指令管理：/审批群列表 查看已记录的群，/审批白名单 添加 <序号>",
+    "description_en": "Session UMO whitelist. Manage via chat commands: /审批群列表, /审批白名单 添加 <index>",
     "type": "list",
     "default": []
   },
   "group_blacklist": {
-    "description": "会话来源 UMO 黑名单（格式同白名单），命中则不自动同意",
-    "description_en": "Session UMO blacklist (same format as whitelist)",
+    "description": "会话来源 UMO 黑名单（格式同白名单），命中则不自动同意。可用 /审批黑名单 添加 <序号> 管理",
+    "description_en": "Session UMO blacklist. Manage via /审批黑名单",
     "type": "list",
     "default": []
   },

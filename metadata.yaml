@@ -20,7 +20,7 @@ desc: |
 
   开源许可：AGPL-3.0
 help: 自动同意 QQ 官方机器人（qq_official 渠道）的所有入群申请。需机器人拥有群管理员身份。
-version: 1.0.1
+version: 1.1.0
 author: xynidc
 repo: https://github.com/xynidc/astrbot_plugin_auto_approve_join
 astrbot_version: ">=4.0.0"

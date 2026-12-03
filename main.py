@@ -38,11 +38,14 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
 import asyncio
+import json
+import os
+import time
 import types
 from typing import Any, Optional
 
 from astrbot.api import AstrBotConfig, logger
-from astrbot.api.event import filter
+from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.star import Context, Star, register
 
 try:
@@ -79,7 +82,7 @@ def _ensure_connection_state_parser() -> bool:
     "astrbot_plugin_auto_approve_join",
     "xynidc",
     "自动同意 QQ 官方机器人（qq_official 渠道）的所有入群申请",
-    "1.0.1",
+    "1.1.0",
     "https://github.com/xynidc/astrbot_plugin_auto_approve_join",
 )
 class AutoApproveJoinPlugin(Star):
@@ -89,6 +92,143 @@ class AutoApproveJoinPlugin(Star):
         self.config: dict = config or {}
         self._handler_clients: list = []
         self._reconnected_clients: set = set()
+        self._known_groups_path = os.path.join(
+            "data", "plugin_data", "astrbot_plugin_auto_approve_join", "known_groups.json"
+        )
+        self._known_groups: dict[str, dict] = {}
+        self._load_known_groups()
+
+    # ------------------------------------------------------------------
+    # 已知群记录（供聊天指令按序号选择）
+    # ------------------------------------------------------------------
+
+    def _load_known_groups(self):
+        try:
+            if os.path.exists(self._known_groups_path):
+                with open(self._known_groups_path, "r", encoding="utf-8") as f:
+                    self._known_groups = json.load(f) or {}
+        except Exception:
+            logger.warning("%s 读取已知群记录失败，已重置", LOG_PREFIX, exc_info=True)
+            self._known_groups = {}
+
+    def _save_known_groups(self):
+        try:
+            os.makedirs(os.path.dirname(self._known_groups_path), exist_ok=True)
+            with open(self._known_groups_path, "w", encoding="utf-8") as f:
+                json.dump(self._known_groups, f, ensure_ascii=False, indent=2)
+        except Exception:
+            logger.warning("%s 写入已知群记录失败", LOG_PREFIX, exc_info=True)
+
+    def _remember_group(self, umo: str, group_openid: str):
+        if not umo or not group_openid:
+            return
+        self._known_groups[umo] = {
+            "group_openid": group_openid,
+            "last_seen": time.strftime("%Y-%m-%d %H:%M:%S"),
+        }
+        self._save_known_groups()
+
+    @filter.event_message_type(filter.EventMessageType.GROUP_MESSAGE, priority=100)
+    async def on_group_message(self, event: AstrMessageEvent):
+        """记录 qq_official 渠道见过的群，供 /审批群列表 选择。"""
+        try:
+            if event.get_platform_name() != "qq_official":
+                return
+            group_openid = str(event.get_group_id() or "").strip()
+            if group_openid:
+                self._remember_group(event.unified_msg_origin, group_openid)
+        except Exception:
+            logger.debug("%s 记录群信息失败", LOG_PREFIX, exc_info=True)
+
+    # ------------------------------------------------------------------
+    # 聊天指令（仅管理员）
+    # ------------------------------------------------------------------
+
+    def _resolve_target(self, target: str) -> Optional[str]:
+        """把 序号 / UMO / 群OpenID 统一解析为 UMO。"""
+        target = (target or "").strip()
+        if not target:
+            return None
+        if target.isdigit():
+            keys = sorted(self._known_groups.keys())
+            idx = int(target) - 1
+            if 0 <= idx < len(keys):
+                return keys[idx]
+            return None
+        if ":" in target:
+            return target
+        # 裸 OpenID -> 在已知群里反查 UMO
+        for umo, info in self._known_groups.items():
+            if str(info.get("group_openid", "")).upper() == target.upper():
+                return umo
+        return None
+
+    def _get_cfg_list(self, key: str) -> list:
+        val = self.config.get(key) or []
+        return [str(i) for i in val]
+
+    @filter.permission_type(filter.PermissionType.ADMIN)
+    @filter.command("审批群列表")
+    async def cmd_known_groups(self, event: AstrMessageEvent):
+        """列出本插件记录到的所有群（含序号），供白/黑名单选择。"""
+        if not self._known_groups:
+            yield event.plain_result(
+                "暂无记录。群列表来自收到的入群申请和群内@消息，有了之后再用本指令查看。"
+            )
+            return
+        lines = ["本插件记录到的群（按序号管理白/黑名单）："]
+        for i, (umo, info) in enumerate(sorted(self._known_groups.items()), 1):
+            lines.append(f"{i}. {umo}")
+        yield event.plain_result("\n".join(lines))
+
+    def _manage_list(self, key: str, action: str, target: str) -> str:
+        action = (action or "查看").strip()
+        items = self._get_cfg_list(key)
+        label = "白名单" if "white" in key else "黑名单"
+
+        if action in ("查看", "list"):
+            if not items:
+                return f"{label}为空（对所有会话生效）。"
+            return f"{label}（{len(items)} 项）：\n" + "\n".join(f"- {i}" for i in items)
+
+        if action in ("清空", "clear"):
+            self.config[key] = []
+            self.config.save_config()
+            return f"{label}已清空。"
+
+        if action in ("添加", "增加", "add"):
+            umo = self._resolve_target(target)
+            if not umo:
+                return f"无法识别目标「{target}」。可用序号（见 /审批群列表）、完整 UMO 或群 OpenID。"
+            if umo in items:
+                return f"{label}中已存在：{umo}"
+            items.append(umo)
+            self.config[key] = items
+            self.config.save_config()
+            return f"已添加到{label}：{umo}\n当前 {label}（{len(items)} 项）。"
+
+        if action in ("删除", "移除", "del", "remove"):
+            umo = self._resolve_target(target)
+            if not umo or umo not in items:
+                return f"{label}中未找到「{target}」。"
+            items.remove(umo)
+            self.config[key] = items
+            self.config.save_config()
+            return f"已从{label}移除：{umo}\n剩余 {len(items)} 项。"
+
+        return f"未知操作「{action}」。用法：/审批{label} 添加|删除|清空|查看 [序号|UMO|群OpenID]"
+
+    @filter.permission_type(filter.PermissionType.ADMIN)
+    @filter.command("审批白名单")
+    async def cmd_whitelist(self, event: AstrMessageEvent, action: str = "查看", target: str = ""):
+        """管理会话来源 UMO 白名单：/审批白名单 添加|删除|清空|查看 [序号|UMO|群OpenID]"""
+        yield event.plain_result(self._manage_list("group_whitelist", action, target))
+
+    @filter.permission_type(filter.PermissionType.ADMIN)
+    @filter.command("审批黑名单")
+    async def cmd_blacklist(self, event: AstrMessageEvent, action: str = "查看", target: str = ""):
+        """管理会话来源 UMO 黑名单：/审批黑名单 添加|删除|清空|查看 [序号|UMO|群OpenID]"""
+        yield event.plain_result(self._manage_list("group_blacklist", action, target))
 
     async def initialize(self):
         if ConnectionState is None or Route is None:
@@ -293,6 +433,7 @@ class AutoApproveJoinPlugin(Star):
             return
 
         umo = self._build_umo(adapter, group_openid)
+        self._remember_group(umo, group_openid)
 
         if data.get("auto_approved"):
             logger.info(
