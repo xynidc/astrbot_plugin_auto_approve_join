@@ -1,0 +1,6 @@
+name: astrbot_plugin_auto_approve_join
+desc: 自动同意 QQ 官方机器人（qq_official 渠道）的所有入群申请
+help: 监听 QQ 开放平台 GROUP_JOIN_REQUEST 事件并自动调用官方审批接口同意入群申请。需机器人拥有群管理员身份。
+version: v1.0.0
+author: xynidc
+repo: https://github.com/xynidc/astrbot_plugin_auto_approve_join

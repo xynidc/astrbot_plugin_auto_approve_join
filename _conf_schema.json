@@ -1,0 +1,32 @@
+{
+  "enabled": {
+    "description": "总开关",
+    "description_en": "Enable auto approve",
+    "type": "bool",
+    "default": true
+  },
+  "delay_seconds": {
+    "description": "收到申请后延迟多少秒再同意（0-300，0 为立即同意）",
+    "description_en": "Delay in seconds before approving (0-300)",
+    "type": "int",
+    "default": 0
+  },
+  "group_whitelist": {
+    "description": "群 OpenID 白名单，留空表示对所有群生效",
+    "description_en": "Group OpenID whitelist, empty means all groups",
+    "type": "list",
+    "default": []
+  },
+  "group_blacklist": {
+    "description": "群 OpenID 黑名单，命中则不自动同意",
+    "description_en": "Group OpenID blacklist",
+    "type": "list",
+    "default": []
+  },
+  "force_reconnect": {
+    "description": "插件加载时若 WebSocket 已连接，自动重连一次以订阅入群申请事件（推荐开启）",
+    "description_en": "Reconnect websocket once on load to subscribe the new intent",
+    "type": "bool",
+    "default": true
+  }
+}
