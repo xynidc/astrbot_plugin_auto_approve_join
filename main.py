@@ -84,7 +84,8 @@ def _ensure_connection_state_parser() -> bool:
 )
 class AutoApproveJoinPlugin(Star):
     def __init__(self, context: Context, config: Optional[AstrBotConfig] = None):
-        super().__init__(context, config)
+        # 不向 Star 基类传递 config，以兼容旧版 AstrBot 的构造签名
+        super().__init__(context)
         self.config: dict = config or {}
         self._handler_clients: list = []
         self._reconnected_clients: set = set()
