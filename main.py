@@ -82,7 +82,7 @@ def _ensure_connection_state_parser() -> bool:
     "astrbot_plugin_auto_approve_join",
     "xynidc",
     "自动同意 QQ 官方机器人（qq_official 渠道）的所有入群申请",
-    "1.1.0",
+    "1.1.1",
     "https://github.com/xynidc/astrbot_plugin_auto_approve_join",
 )
 class AutoApproveJoinPlugin(Star):

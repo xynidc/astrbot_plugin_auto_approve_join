@@ -1,0 +1,26 @@
+{
+  "qq_official:GroupMessage:GRP1": {
+    "group_openid": "GRP1",
+    "last_seen": "2026-12-03 09:07:38"
+  },
+  "qq_official:GroupMessage:GrP1": {
+    "group_openid": "GrP1",
+    "last_seen": "2026-12-03 09:07:38"
+  },
+  "qq_official:GroupMessage:other": {
+    "group_openid": "other",
+    "last_seen": "2026-12-03 09:07:38"
+  },
+  "qq_official:GroupMessage:okgroup": {
+    "group_openid": "okgroup",
+    "last_seen": "2026-12-03 09:07:38"
+  },
+  "qq_official:GroupMessage:rawg": {
+    "group_openid": "rawg",
+    "last_seen": "2026-12-03 09:07:38"
+  },
+  "qq_official:GroupMessage:G": {
+    "group_openid": "G",
+    "last_seen": "2026-12-03 09:07:38"
+  }
+}
